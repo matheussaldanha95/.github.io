@@ -9,6 +9,16 @@
 <body style="margin:0;padding:0;background:#f8fafc;color:#0f172a;font-family:'Inter',sans-serif">
 <div class="max-w-4xl mx-auto px-4 py-6 pb-24">
 
+  <!-- ☁️ BOTÕES DE SINCRONIZAÇÃO -->
+  <div class="flex gap-3 mb-4 justify-center">
+    <button onclick="salvarNuvem()" class="px-4 py-2 rounded-xl font-semibold text-white bg-green-600 hover:bg-green-700">
+      💾 Salvar na Nuvem
+    </button>
+    <button onclick="carregarNuvem()" class="px-4 py-2 rounded-xl font-semibold text-white bg-blue-600 hover:bg-blue-700">
+      🔄 Carregar da Nuvem
+    </button>
+  </div>
+
   <!-- 🔴 BOTÃO RESET — PEQUENO E DISCRETO NO CANTO -->
   <div class="flex justify-end mb-3">
     <button onclick="resetGeral()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white border-0" style="background:#dc2626">
@@ -112,6 +122,90 @@
 
 <script>
 // ============================================================
+// 🔑 CONFIGURAÇÃO — SUA CHAVE JÁ ESTÁ AQUI!
+// ============================================================
+const SEU_USUARIO = "matheussaldanha95";
+const SEU_REPOSITORIO = "github.io";
+const SEU_TOKEN = "ghp_BnSCftt0gdsmGGJ4pr5UMSYQHSOI1r8QGFny";
+const ARQUIVO_DADOS = "dados-painel-mei.json";
+
+// ============================================================
+// ☁️ FUNÇÕES DE SINCRONIZAÇÃO NA NUVEM
+// ============================================================
+async function salvarNuvem() {
+  if (!SEU_TOKEN || SEU_TOKEN.length < 10) {
+    alert("⚠️ Token não configurado!");
+    return;
+  }
+  try {
+    let sha = null;
+    let resVerifica = await fetch(`https://api.github.com/repos/${SEU_USUARIO}/${SEU_REPOSITORIO}/contents/${ARQUIVO_DADOS}`, {
+      headers: { Authorization: `token ${SEU_TOKEN}` }
+    });
+    if (resVerifica.ok) {
+      let dados = await resVerifica.json();
+      sha = dados.sha;
+    }
+
+    let dadosCompletos = { NOME, PLATS, DB, LIM_DB };
+    let conteudo = btoa(unescape(encodeURIComponent(JSON.stringify(dadosCompletos, null, 2))));
+    let corpo = {
+      message: `Atualização ${new Date().toLocaleString('pt-BR')}`,
+      content: conteudo
+    };
+    if (sha) corpo.sha = sha;
+
+    let res = await fetch(`https://api.github.com/repos/${SEU_USUARIO}/${SEU_REPOSITORIO}/contents/${ARQUIVO_DADOS}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `token ${SEU_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(corpo)
+    });
+
+    if (res.ok) {
+      alert("✅ Salvo na nuvem! Abra no celular e clique em 🔄 Carregar da Nuvem");
+    } else {
+      let erro = await res.json();
+      alert("❌ Erro: " + (erro.message || "Verifique o token"));
+    }
+  } catch (err) {
+    alert("❌ Erro: " + err.message);
+  }
+}
+
+async function carregarNuvem() {
+  if (!SEU_TOKEN || SEU_TOKEN.length < 10) {
+    alert("⚠️ Token não configurado!");
+    return;
+  }
+  try {
+    let res = await fetch(`https://api.github.com/repos/${SEU_USUARIO}/${SEU_REPOSITORIO}/contents/${ARQUIVO_DADOS}`, {
+      headers: { Authorization: `token ${SEU_TOKEN}` }
+    });
+    if (res.ok) {
+      let dados = await res.json();
+      let texto = decodeURIComponent(escape(atob(dados.content)));
+      let dadosNuvem = JSON.parse(texto);
+
+      NOME = dadosNuvem.NOME;
+      PLATS = dadosNuvem.PLATS;
+      DB = dadosNuvem.DB;
+      LIM_DB = dadosNuvem.LIM_DB;
+      salvar();
+      attTudo();
+
+      alert("✅ Carregado! Tudo atualizado!");
+    } else {
+      alert("ℹ️ Nenhum dado salvo ainda. Salve primeiro no PC.");
+    }
+  } catch (err) {
+    alert("❌ Erro: " + err.message);
+  }
+}
+
+// ============================================================
 // DADOS FIXOS
 // ============================================================
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -212,17 +306,13 @@ function projecaoCorreta(){
   const total=lc.reduce((s,l)=>s+l.v,0);
   if(lc.length===0) return {proj:0,media:0,trab:0,faltam:0,ultrapassa:0};
 
-  // Conta só meses que tem lançamento
   const mesesComLanc={};
   lc.forEach(l=>{mesesComLanc[l.m]=true;});
   const trab=Object.keys(mesesComLanc).length;
   const media=total/trab;
 
-  // Quantos meses faltam até dezembro
   const maiorMes=Math.max(...Object.keys(mesesComLanc).map(Number));
   const faltam=11-maiorMes;
-
-  // Projeção REAL — sem travar no limite
   const proj=total+(media*Math.max(0,faltam));
   const ultrapassa=Math.max(0,proj-lim());
 
@@ -252,7 +342,7 @@ function addLanc(){
 }
 
 // ============================================================
-// 🗑️ APAGAR LANÇAMENTO — BOTÃO DE VOLTA!
+// 🗑️ APAGAR LANÇAMENTO
 // ============================================================
 function delLanc(id){
   if(!confirm('Apagar esse lançamento?')) return;
@@ -295,16 +385,13 @@ function imp(e){
 // 🎨 ATUALIZA TELA TODA
 // ============================================================
 function attTudo(){
-  // Nome
   document.getElementById('nomeEmp').textContent=NOME;
 
-  // Limite
   const L=lim();
   document.getElementById('limTxt').textContent=R$(L);
   document.getElementById('cLim').textContent=R$(L);
   document.getElementById('marc').innerHTML='<span>R$ 0</span><span>'+R$(L/2)+'</span><span>'+R$(L)+'</span>';
 
-  // Totais
   const lc=lanc();
   const tot=lc.reduce((s,l)=>s+l.v,0);
   const res=Math.max(0,L-tot);
@@ -315,19 +402,16 @@ function attTudo(){
   document.getElementById('cPct').textContent=pct.toFixed(2).replace('.',',')+'%';
   document.getElementById('barra').style.width=Math.min(100,pct)+'%';
 
-  // Alerta barra
   const alB=document.getElementById('alertaBar'),cp=document.getElementById('cPct');
   if(pct>=90){alB.textContent='🔴 90% USADO';alB.style.cssText='background:rgba(220,38,38,.12);color:#dc2626';cp.style.color='#dc2626';}
   else if(pct>=70){alB.textContent='🟡 70% USADO';alB.style.cssText='background:rgba(217,119,6,.12);color:#d97706';cp.style.color='#d97706';}
   else{alB.textContent='✅ TRANQUILO';alB.style.cssText='background:rgba(5,150,105,.12);color:#059669';cp.style.color='#059669';}
 
-  // PROJEÇÃO CORRIGIDA
   const P=projecaoCorreta();
   document.getElementById('cMed').textContent=P.trab>0?R$(tot/P.trab):'R$ 0,00';
   document.getElementById('cProj').textContent=R$(P.proj);
   document.getElementById('detProj').textContent=P.trab>0?P.trab+' mês(es) trabalhado(s) • faltam '+P.faltam+' mês(es)':'Sem dados';
 
-  // ALERTA DE ULTRAPASSAGEM
   const alD=document.getElementById('alertaDecisao');
   if(P.ultrapassa>0){
     alD.className='mb-6 p-4 rounded-xl border-2 bg-red-50 border-red-500';
@@ -341,7 +425,6 @@ function attTudo(){
     alD.classList.add('hidden');
   }
 
-  // TABELA POR MÊS
   const pm={};MESES.forEach((_,i)=>pm[i]={c:0,s:0,t:0});
   lc.forEach(l=>{l.n==='Sim'?pm[l.m].c+=l.v:pm[l.m].s+=l.v;pm[l.m].t+=l.v;});
   const tm=document.getElementById('tabMes');tm.innerHTML='';const mc=[];
@@ -350,14 +433,12 @@ function attTudo(){
   const trT=document.createElement('tr');trT.style.cssText='border-top:2px solid #cbd5e1;background:#f8fafc';trT.className='font-bold';
   trT.innerHTML='<td class="py-3">TOTAL '+ANO+'</td><td class="text-right">'+R$(tC)+'</td><td class="text-right">'+R$(tS)+'</td><td class="text-right text-blue-600">'+R$(tot)+'</td>';tm.appendChild(trT);
 
-  // MELHOR / PIOR MÊS
   if(mc.length>0){
     const mh=mc.reduce((a,b)=>a.t>b.t?a:b),mv=mc.reduce((a,b)=>a.t<b.t?a:b);
     document.getElementById('cMnN').textContent=mh.nm;document.getElementById('cMnV').textContent=R$(mh.t);
     document.getElementById('cPnN').textContent=mv.nm;document.getElementById('cPnV').textContent=R$(mv.t);
   }else{['cMnN','cPnN'].forEach(i=>document.getElementById(i).textContent='-');['cMnV','cPnV'].forEach(i=>document.getElementById(i).textContent='R$ 0,00');}
 
-  // TABELA LANÇAMENTOS COM BOTÃO APAGAR
   document.getElementById('vazio').classList.toggle('hidden',lc.length>0);
   document.getElementById('tabLanc').classList.toggle('hidden',lc.length===0);
   if(lc.length>0){
@@ -375,13 +456,11 @@ function attTudo(){
 // 🚀 INICIALIZA
 // ============================================================
 carregar();
-// Se não tem dados, carrega os seus lançamentos de 2026
 if(!DB['2026'] || DB['2026'].length===0){
   DB['2026']=DADOS_2026.map(x=>({...x,id:Math.random(),m:new Date(x.d).getMonth(),a:2026}));
   LIM_DB['2026']=LIM_PADRAO;
   salvar();
 }
-// Atualiza plataformas
 document.getElementById('plat').innerHTML=PLATS.map(p=>`<option value="${p}">${p}</option>`).join('');
 attTudo();
 
